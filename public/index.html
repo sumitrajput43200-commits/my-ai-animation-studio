@@ -1,213 +1,129 @@
-
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My AI Animation Studio</title>
-
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      padding: 20px;
-      font-family: Arial, sans-serif;
-      background: #101827;
-      color: white;
-    }
-
-    .container {
-      max-width: 650px;
-      margin: 25px auto;
-      padding: 25px;
-      background: #1c2940;
-      border-radius: 18px;
-    }
-
-    h1 {
-      text-align: center;
-      color: #70d6ff;
-      font-size: 27px;
-    }
-
-    .subtitle {
-      text-align: center;
-      color: #c5d1e5;
-      line-height: 1.6;
-    }
-
-    .section {
-      margin-top: 25px;
-    }
-
-    label {
-      display: block;
-      margin-bottom: 10px;
-      font-weight: bold;
-    }
-
-    input, select {
-      width: 100%;
-      padding: 14px;
-      border: 1px solid #52627c;
-      border-radius: 9px;
-      background: #101827;
-      color: white;
-      font-size: 15px;
-    }
-
-    button {
-      width: 100%;
-      padding: 15px;
-      margin-top: 15px;
-      border: none;
-      border-radius: 9px;
-      background: #00a8e8;
-      color: white;
-      font-size: 17px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-
-    button:disabled {
-      opacity: 0.6;
-    }
-
-    .note {
-      color: #b8c5d9;
-      font-size: 13px;
-      line-height: 1.5;
-    }
-
-    #status {
-      margin-top: 18px;
-      padding: 12px;
-      border-radius: 8px;
-      background: #101827;
-      overflow-wrap: anywhere;
-    }
-
-    .features {
-      margin-top: 25px;
-      padding: 15px;
-      background: #263752;
-      border-radius: 10px;
-      line-height: 1.9;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My AI Animation Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#101827;color:white;font-family:Arial,sans-serif}
+.container{max-width:650px;margin:20px auto;background:#1c2940;padding:24px;border-radius:18px}
+h1{text-align:center;color:#70d6ff}
+p{line-height:1.6;color:#c5d1e5}
+label{display:block;margin:20px 0 9px;font-weight:bold}
+input,select{width:100%;padding:14px;background:#101827;color:white;border:1px solid #52627c;border-radius:9px}
+button{width:100%;padding:15px;margin-top:14px;border:0;border-radius:9px;background:#00a8e8;color:white;font-size:16px;font-weight:bold}
+button:disabled{opacity:.5}
+#status,#result{margin-top:18px;padding:14px;background:#101827;border-radius:9px;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#d6e8ff;font-size:13px}
+</style>
 </head>
-
 <body>
-  <div class="container">
+<div class="container">
+<h1>🎬 My AI Animation Studio</h1>
+<p>अपनी Voice Upload करें। Gemini AI आपकी आवाज़ समझकर 2D Animation का Scene Plan बनाएगा।</p>
 
-    <h1>🎬 My AI Animation Studio</h1>
+<label>🎙️ Voice Upload करें</label>
+<input type="file" id="voice" accept=".mp3,.wav,.m4a,.aac,.ogg,.webm">
 
-    <p class="subtitle">
-      अपनी आवाज़ अपलोड करें और AI की मदद से
-      2D Animation Video बनाने की शुरुआत करें।
-    </p>
+<label>वीडियो Format</label>
+<select id="format">
+<option value="16:9">16:9 YouTube Video</option>
+<option value="9:16">9:16 YouTube Shorts</option>
+</select>
 
-    <div class="section">
-      <label for="voice">🎙️ अपनी Voice Upload करें</label>
+<button id="uploadBtn" onclick="uploadVoice()">Upload Voice</button>
+<button id="analyzeBtn" onclick="analyzeVoice()" disabled>✨ Analyze Voice with AI</button>
 
-      <input
-        type="file"
-        id="voice"
-        accept=".mp3,.wav,.m4a,.aac,.ogg,.webm,audio/*"
-      >
+<div id="status">अभी कोई Voice Upload नहीं हुई है।</div>
+<div id="result"></div>
+</div>
 
-      <p class="note">
-        MP3, WAV, M4A और अन्य समर्थित ऑडियो फाइल।
-        अधिकतम फाइल साइज 100 MB।
-      </p>
-    </div>
+<script>
+let uploadedFileName = "";
 
-    <div class="section">
-      <label for="format">वीडियो का Format चुनें</label>
+async function uploadVoice() {
+  const file = document.getElementById("voice").files[0];
+  const status = document.getElementById("status");
+  const uploadBtn = document.getElementById("uploadBtn");
+  const analyzeBtn = document.getElementById("analyzeBtn");
 
-      <select id="format">
-        <option value="16:9">16:9 - YouTube Long Video</option>
-        <option value="9:16">9:16 - YouTube Shorts</option>
-      </select>
-    </div>
+  if (!file) {
+    status.textContent = "पहले Voice फाइल चुनें।";
+    return;
+  }
 
-    <div class="section">
-      <label for="quality">वीडियो Quality</label>
+  if (file.size > 100 * 1024 * 1024) {
+    status.textContent = "फाइल 100 MB से छोटी होनी चाहिए।";
+    return;
+  }
 
-      <select id="quality">
-        <option value="1080p">1080p Full HD</option>
-      </select>
-    </div>
+  const data = new FormData();
+  data.append("voice", file);
 
-    <button id="uploadBtn" onclick="uploadVoice()">
-      Upload Voice
-    </button>
+  uploadBtn.disabled = true;
+  analyzeBtn.disabled = true;
+  status.textContent = "Voice Upload हो रही है...";
 
-    <div id="status">
-      अभी कोई Voice Upload नहीं हुई है।
-    </div>
+  try {
+    const response = await fetch("/api/upload", {
+      method: "POST",
+      body: data
+    });
+    const result = await response.json();
 
-    <div class="features">
-      <strong>आने वाले फीचर्स:</strong><br>
-      🎨 2D Animation और Motion Graphics<br>
-      🗣️ Voice के अनुसार वीडियो<br>
-      🎵 Automatic Background Music<br>
-      📱 16:9 और 9:16 वीडियो<br>
-      🎥 1080p MP4 Export<br>
-      👀 Video Preview और Download
-    </div>
+    if (!response.ok) throw new Error(result.message);
 
-  </div>
+    uploadedFileName = result.fileName;
+    status.textContent = "✅ Voice Upload सफल! अब Analyze Voice दबाएँ।";
+    analyzeBtn.disabled = false;
 
-  <script>
-    async function uploadVoice() {
-      const fileInput = document.getElementById("voice");
-      const button = document.getElementById("uploadBtn");
-      const status = document.getElementById("status");
+  } catch (error) {
+    status.textContent = "❌ " + error.message;
+  } finally {
+    uploadBtn.disabled = false;
+  }
+}
 
-      if (!fileInput.files.length) {
-        status.textContent = "पहले अपनी Voice फाइल चुनें।";
-        return;
-      }
+async function analyzeVoice() {
+  const status = document.getElementById("status");
+  const resultBox = document.getElementById("result");
+  const button = document.getElementById("analyzeBtn");
 
-      const file = fileInput.files[0];
+  if (!uploadedFileName) {
+    status.textContent = "पहले Voice Upload करें।";
+    return;
+  }
 
-      if (file.size > 100 * 1024 * 1024) {
-        status.textContent = "फाइल 100 MB से छोटी होनी चाहिए।";
-        return;
-      }
+  button.disabled = true;
+  status.textContent = "🤖 Gemini आपकी Voice सुन रहा है... इसमें कुछ समय लग सकता है।";
+  resultBox.innerHTML = "";
 
-      const formData = new FormData();
-      formData.append("voice", file);
+  try {
+    const response = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fileName: uploadedFileName,
+        format: document.getElementById("format").value
+      })
+    });
 
-      button.disabled = true;
-      status.textContent = "Voice Upload हो रही है...";
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message);
 
-      try {
-        const response = await fetch("/api/upload", {
-          method: "POST",
-          body: formData
-        });
+    status.textContent = "✅ Voice Analysis सफल!";
+    resultBox.innerHTML =
+      "<h3>🎨 AI Animation Scene Plan</h3><pre></pre>";
+    resultBox.querySelector("pre").textContent =
+      JSON.stringify(data.plan, null, 2);
 
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(result.message || "Upload failed");
-        }
-
-        status.textContent =
-          "✅ " + result.message +
-          " फाइल: " + result.originalName;
-
-      } catch (error) {
-        status.textContent = "❌ " + error.message;
-      } finally {
-        button.disabled = false;
-      }
-    }
-  </script>
+  } catch (error) {
+    status.textContent = "❌ " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+</script>
 </body>
 </html>
