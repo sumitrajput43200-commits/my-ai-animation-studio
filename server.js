@@ -1,4 +1,9 @@
+import { Agent, setGlobalDispatcher } from "undici";
 
+setGlobalDispatcher(new Agent({
+  headersTimeout: 900000,
+  bodyTimeout: 900000
+}));
 import express from "express";
 import multer from "multer";
 import path from "path";
