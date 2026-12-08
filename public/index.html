@@ -1,129 +1,43 @@
-<!DOCTYPE html>
-<html lang="hi">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>My AI Animation Studio</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;padding:18px;background:#101827;color:white;font-family:Arial,sans-serif}
-.container{max-width:650px;margin:20px auto;background:#1c2940;padding:24px;border-radius:18px}
-h1{text-align:center;color:#70d6ff}
-p{line-height:1.6;color:#c5d1e5}
-label{display:block;margin:20px 0 9px;font-weight:bold}
-input,select{width:100%;padding:14px;background:#101827;color:white;border:1px solid #52627c;border-radius:9px}
-button{width:100%;padding:15px;margin-top:14px;border:0;border-radius:9px;background:#00a8e8;color:white;font-size:16px;font-weight:bold}
-button:disabled{opacity:.5}
-#status,#result{margin-top:18px;padding:14px;background:#101827;border-radius:9px;overflow-wrap:anywhere}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#d6e8ff;font-size:13px}
-</style>
-</head>
-<body>
-<div class="container">
+*{box-sizing:border-box}body{margin:0;padding:16px;background:#101827;color:#fff;font-family:Arial,sans-serif}.wrap{max-width:720px;margin:16px auto;background:#1c2940;padding:22px;border-radius:18px}h1{text-align:center;color:#70d6ff}p{line-height:1.6;color:#c5d1e5}label{display:block;margin:18px 0 8px;font-weight:bold}input,select{width:100%;padding:14px;background:#101827;color:white;border:1px solid #52627c;border-radius:9px}button,.download{display:block;width:100%;padding:15px;margin-top:13px;border:0;border-radius:9px;background:#00a8e8;color:white;font-size:16px;font-weight:bold;text-align:center;text-decoration:none}button:disabled{opacity:.5}#status,#result{margin-top:16px;padding:14px;background:#101827;border-radius:9px;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#d6e8ff;font-size:12px;max-height:320px;overflow:auto}.muted{font-size:13px;color:#9fb2ca}
+</style></head><body><main class="wrap">
 <h1>🎬 My AI Animation Studio</h1>
-<p>अपनी Voice Upload करें। Gemini AI आपकी आवाज़ समझकर 2D Animation का Scene Plan बनाएगा।</p>
-
-<label>🎙️ Voice Upload करें</label>
-<input type="file" id="voice" accept=".mp3,.wav,.m4a,.aac,.ogg,.webm">
-
-<label>वीडियो Format</label>
-<select id="format">
-<option value="16:9">16:9 YouTube Video</option>
-<option value="9:16">9:16 YouTube Shorts</option>
-</select>
-
-<button id="uploadBtn" onclick="uploadVoice()">Upload Voice</button>
-<button id="analyzeBtn" onclick="analyzeVoice()" disabled>✨ Analyze Voice with AI</button>
-
-<div id="status">अभी कोई Voice Upload नहीं हुई है।</div>
-<div id="result"></div>
-</div>
-
-<script>
-let uploadedFileName = "";
-
-async function uploadVoice() {
-  const file = document.getElementById("voice").files[0];
-  const status = document.getElementById("status");
-  const uploadBtn = document.getElementById("uploadBtn");
-  const analyzeBtn = document.getElementById("analyzeBtn");
-
-  if (!file) {
-    status.textContent = "पहले Voice फाइल चुनें।";
-    return;
-  }
-
-  if (file.size > 100 * 1024 * 1024) {
-    status.textContent = "फाइल 100 MB से छोटी होनी चाहिए।";
-    return;
-  }
-
-  const data = new FormData();
-  data.append("voice", file);
-
-  uploadBtn.disabled = true;
-  analyzeBtn.disabled = true;
-  status.textContent = "Voice Upload हो रही है...";
-
-  try {
-    const response = await fetch("/api/upload", {
-      method: "POST",
-      body: data
-    });
-    const result = await response.json();
-
-    if (!response.ok) throw new Error(result.message);
-
-    uploadedFileName = result.fileName;
-    status.textContent = "✅ Voice Upload सफल! अब Analyze Voice दबाएँ।";
-    analyzeBtn.disabled = false;
-
-  } catch (error) {
-    status.textContent = "❌ " + error.message;
-  } finally {
-    uploadBtn.disabled = false;
-  }
+<p>अपनी Voice Upload करें। AI Scene Plan बनाएगा और फिर उसे 2D Motion Graphics वाले MP4 वीडियो में बदलेगा।</p>
+<label>🎙️ Voice Upload करें</label><input type="file" id="voice" accept=".mp3,.wav,.m4a,.aac,.ogg,.webm">
+<label>वीडियो Format</label><select id="format"><option value="16:9">16:9 YouTube Video – 1080p</option><option value="9:16">9:16 YouTube Shorts – 1080p</option></select>
+<button id="uploadBtn" onclick="uploadVoice()">1. Upload Voice</button>
+<button id="analyzeBtn" onclick="analyzeVoice()" disabled>2. Analyze Voice with AI</button>
+<button id="renderBtn" onclick="startRender()" disabled>3. Create Animated MP4 Video</button>
+<div id="status">अभी कोई Voice Upload नहीं हुई है।</div><div id="result"></div>
+<p class="muted">ध्यान दें: यह शुरुआती renderer है। इसमें animated 2D character, scene text, money/bank illustrations और graphs शामिल हैं। लंबे वीडियो Render free server पर समय ले सकते हैं।</p>
+</main><script>
+let uploadedFileName="",currentPlan=null;
+const $=id=>document.getElementById(id);
+async function uploadVoice(){
+ const file=$("voice").files[0];if(!file){$("status").textContent="पहले Voice फाइल चुनें।";return;}
+ if(file.size>100*1024*1024){$("status").textContent="फाइल 100 MB से छोटी होनी चाहिए।";return;}
+ const fd=new FormData();fd.append("voice",file);$("uploadBtn").disabled=true;$("status").textContent="Voice Upload हो रही है...";
+ try{const r=await fetch("/api/upload",{method:"POST",body:fd});const d=await r.json();if(!r.ok)throw Error(d.message);uploadedFileName=d.fileName;$("status").textContent="✅ Voice Upload सफल!";$("analyzeBtn").disabled=false;}
+ catch(e){$("status").textContent="❌ "+e.message;}finally{$("uploadBtn").disabled=false;}
 }
-
-async function analyzeVoice() {
-  const status = document.getElementById("status");
-  const resultBox = document.getElementById("result");
-  const button = document.getElementById("analyzeBtn");
-
-  if (!uploadedFileName) {
-    status.textContent = "पहले Voice Upload करें।";
-    return;
-  }
-
-  button.disabled = true;
-  status.textContent = "🤖 Gemini आपकी Voice सुन रहा है... इसमें कुछ समय लग सकता है।";
-  resultBox.innerHTML = "";
-
-  try {
-    const response = await fetch("/api/analyze", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fileName: uploadedFileName,
-        format: document.getElementById("format").value
-      })
-    });
-
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message);
-
-    status.textContent = "✅ Voice Analysis सफल!";
-    resultBox.innerHTML =
-      "<h3>🎨 AI Animation Scene Plan</h3><pre></pre>";
-    resultBox.querySelector("pre").textContent =
-      JSON.stringify(data.plan, null, 2);
-
-  } catch (error) {
-    status.textContent = "❌ " + error.message;
-  } finally {
-    button.disabled = false;
-  }
+async function analyzeVoice(){
+ if(!uploadedFileName)return;$("analyzeBtn").disabled=true;$("status").textContent="🤖 Gemini आपकी Voice सुनकर Scene Plan बना रहा है...";
+ try{const r=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:uploadedFileName,format:$("format").value})});const d=await r.json();if(!r.ok)throw Error(d.message);currentPlan=d.plan;$("status").textContent="✅ Voice Analysis सफल! अब MP4 बनाएँ।";$("result").innerHTML="<h3>🎨 AI Animation Scene Plan</h3><pre></pre>";$("result").querySelector("pre").textContent=JSON.stringify(currentPlan,null,2);$("renderBtn").disabled=false;}
+ catch(e){$("status").textContent="❌ "+e.message;}finally{$("analyzeBtn").disabled=false;}
 }
-</script>
-</body>
-</html>
+async function startRender(){
+ if(!uploadedFileName||!currentPlan)return;$("renderBtn").disabled=true;$("status").textContent="🎬 Video render शुरू हो रहा है...";
+ try{const r=await fetch("/api/render",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:uploadedFileName,format:$("format").value,plan:currentPlan})});const d=await r.json();if(!r.ok)throw Error(d.message);pollJob(d.jobId);}
+ catch(e){$("status").textContent="❌ "+e.message;$("renderBtn").disabled=false;}
+}
+async function pollJob(id){
+ try{const r=await fetch("/api/render/"+id);const d=await r.json();if(!r.ok)throw Error(d.message);
+ if(d.status==="completed"){$("status").textContent="✅ आपका MP4 वीडियो तैयार है!";const a=document.createElement("a");a.className="download";a.href=d.downloadUrl;a.textContent="⬇️ Download MP4 Video";a.download="my-ai-animation.mp4";$("result").appendChild(a);$("renderBtn").disabled=false;return;}
+ if(d.status==="failed")throw Error(d.error||"Video rendering failed.");
+ $("status").textContent="🎞️ Video बन रहा है... "+(d.progress||0)+"%";setTimeout(()=>pollJob(id),2500);
+ }catch(e){$("status").textContent="❌ "+e.message;$("renderBtn").disabled=false;}
+}
+</script></body></html>
