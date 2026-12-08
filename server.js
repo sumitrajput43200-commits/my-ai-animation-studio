@@ -143,7 +143,7 @@ Do not invent facts that are not in the voice recording.
 `;
 
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: "gemini-3.8-flash",
       contents: createUserContent([
         createPartFromUri(geminiFile.uri, geminiFile.mimeType),
         prompt
