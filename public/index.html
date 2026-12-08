@@ -1,0 +1,213 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My AI Animation Studio</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+      background: #101827;
+      color: white;
+    }
+
+    .container {
+      max-width: 650px;
+      margin: 25px auto;
+      padding: 25px;
+      background: #1c2940;
+      border-radius: 18px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #70d6ff;
+      font-size: 27px;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #c5d1e5;
+      line-height: 1.6;
+    }
+
+    .section {
+      margin-top: 25px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 10px;
+      font-weight: bold;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid #52627c;
+      border-radius: 9px;
+      background: #101827;
+      color: white;
+      font-size: 15px;
+    }
+
+    button {
+      width: 100%;
+      padding: 15px;
+      margin-top: 15px;
+      border: none;
+      border-radius: 9px;
+      background: #00a8e8;
+      color: white;
+      font-size: 17px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+    }
+
+    .note {
+      color: #b8c5d9;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    #status {
+      margin-top: 18px;
+      padding: 12px;
+      border-radius: 8px;
+      background: #101827;
+      overflow-wrap: anywhere;
+    }
+
+    .features {
+      margin-top: 25px;
+      padding: 15px;
+      background: #263752;
+      border-radius: 10px;
+      line-height: 1.9;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+
+    <h1>🎬 My AI Animation Studio</h1>
+
+    <p class="subtitle">
+      अपनी आवाज़ अपलोड करें और AI की मदद से
+      2D Animation Video बनाने की शुरुआत करें।
+    </p>
+
+    <div class="section">
+      <label for="voice">🎙️ अपनी Voice Upload करें</label>
+
+      <input
+        type="file"
+        id="voice"
+        accept=".mp3,.wav,.m4a,.aac,.ogg,.webm,audio/*"
+      >
+
+      <p class="note">
+        MP3, WAV, M4A और अन्य समर्थित ऑडियो फाइल।
+        अधिकतम फाइल साइज 100 MB।
+      </p>
+    </div>
+
+    <div class="section">
+      <label for="format">वीडियो का Format चुनें</label>
+
+      <select id="format">
+        <option value="16:9">16:9 - YouTube Long Video</option>
+        <option value="9:16">9:16 - YouTube Shorts</option>
+      </select>
+    </div>
+
+    <div class="section">
+      <label for="quality">वीडियो Quality</label>
+
+      <select id="quality">
+        <option value="1080p">1080p Full HD</option>
+      </select>
+    </div>
+
+    <button id="uploadBtn" onclick="uploadVoice()">
+      Upload Voice
+    </button>
+
+    <div id="status">
+      अभी कोई Voice Upload नहीं हुई है।
+    </div>
+
+    <div class="features">
+      <strong>आने वाले फीचर्स:</strong><br>
+      🎨 2D Animation और Motion Graphics<br>
+      🗣️ Voice के अनुसार वीडियो<br>
+      🎵 Automatic Background Music<br>
+      📱 16:9 और 9:16 वीडियो<br>
+      🎥 1080p MP4 Export<br>
+      👀 Video Preview और Download
+    </div>
+
+  </div>
+
+  <script>
+    async function uploadVoice() {
+      const fileInput = document.getElementById("voice");
+      const button = document.getElementById("uploadBtn");
+      const status = document.getElementById("status");
+
+      if (!fileInput.files.length) {
+        status.textContent = "पहले अपनी Voice फाइल चुनें।";
+        return;
+      }
+
+      const file = fileInput.files[0];
+
+      if (file.size > 100 * 1024 * 1024) {
+        status.textContent = "फाइल 100 MB से छोटी होनी चाहिए।";
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("voice", file);
+
+      button.disabled = true;
+      status.textContent = "Voice Upload हो रही है...";
+
+      try {
+        const response = await fetch("/api/upload", {
+          method: "POST",
+          body: formData
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.message || "Upload failed");
+        }
+
+        status.textContent =
+          "✅ " + result.message +
+          " फाइल: " + result.originalName;
+
+      } catch (error) {
+        status.textContent = "❌ " + error.message;
+      } finally {
+        button.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
