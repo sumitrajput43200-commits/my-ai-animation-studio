@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import ffmpegPath from "ffmpeg-static";
 import { Resvg } from "@resvg/resvg-js";
 
-const FPS = 12;
+const FPS = 8; // Lower frame rate reduces CPU and memory pressure on small Render instances.
 
 function esc(value = "") {
   return String(value).replace(/[&<>"']/g, c => ({
@@ -120,8 +120,12 @@ export async function renderExplainer({ audioPath, plan, format, outputDir, onPr
   if (!Number.isFinite(duration) || duration < 1) throw new Error("Audio duration is invalid.");
   if (duration > 600) throw new Error("इस शुरुआती renderer में अधिकतम 10 मिनट की voice supported है।");
   const portrait = format === "9:16";
-  const width = portrait ? 1080 : 1920;
-  const height = portrait ? 1920 : 1080;
+  // Render working frames at 720p, then upscale in FFmpeg to a 1080p output.
+  // This keeps the final MP4 dimensions Full HD while greatly reducing Resvg memory use.
+  const outputWidth = portrait ? 1080 : 1920;
+  const outputHeight = portrait ? 1920 : 1080;
+  const width = portrait ? 720 : 1280;
+  const height = portrait ? 1280 : 720;
   const frameCount = Math.ceil(duration * FPS);
   const jobName = crypto.randomUUID();
   await fs.mkdir(outputDir, { recursive: true });
@@ -129,11 +133,13 @@ export async function renderExplainer({ audioPath, plan, format, outputDir, onPr
 
   const args = [
     "-y","-hide_banner","-loglevel","error",
+    "-threads","1","-filter_threads","1",
     "-f","image2pipe","-vcodec","png","-framerate",String(FPS),"-i","pipe:0",
     "-i",audioPath,
     "-map","0:v:0","-map","1:a:0",
-    "-r","24","-c:v","libx264","-preset","ultrafast","-crf","23",
-    "-pix_fmt","yuv420p","-c:a","aac","-b:a","192k",
+    "-vf",`scale=${outputWidth}:${outputHeight}:flags=fast_bilinear`,
+    "-r","24","-c:v","libx264","-threads","1","-preset","ultrafast","-crf","23",
+    "-pix_fmt","yuv420p","-c:a","aac","-b:a","128k",
     "-shortest","-movflags","+faststart",outputPath
   ];
   const child = spawn(ffmpegPath, args, { stdio:["pipe","ignore","pipe"] });
@@ -156,7 +162,7 @@ export async function renderExplainer({ audioPath, plan, format, outputDir, onPr
     child.stdin.end();
     await closed;
     onProgress(100);
-    return { outputPath, duration, width, height };
+    return { outputPath, duration, width:outputWidth, height:outputHeight };
   } catch (error) {
     child.stdin.destroy();
     child.kill("SIGKILL");
