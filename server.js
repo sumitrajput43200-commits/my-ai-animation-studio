@@ -45,6 +45,7 @@ async function generateWithRetry(ai,contents){
 app.get("/api/health",(req,res)=>res.json({ok:true,service:"My AI Animation Studio"}));
 app.post("/api/upload",upload.single("voice"),(req,res)=>{
   if(!req.file)return res.status(400).json({success:false,message:"Please select a supported audio file."});
+  console.log("[UPLOAD] saved:",req.file.filename,"bytes:",req.file.size);
   res.json({success:true,message:"Voice uploaded successfully!",fileName:req.file.filename,originalName:req.file.originalname});
 });
 app.post("/api/analyze",async(req,res)=>{
@@ -63,7 +64,7 @@ app.post("/api/analyze",async(req,res)=>{
     const cleaned=(response.text||"").replace(/^```json\s*/i,"").replace(/^```\s*/i,"").replace(/\s*```$/,"").trim();
     let plan;try{plan=JSON.parse(cleaned);}catch{throw new Error("AI ने Scene Plan सही JSON में नहीं दिया। दोबारा कोशिश करें।");}
     res.json({success:true,message:"Voice analysis completed!",plan});
-  }catch(e){console.error("Analysis error:",e);if(!res.headersSent)res.status(503).json({success:false,message:"Voice analysis failed. Please try again.",details:e.message});}
+  }catch(e){console.error("[ANALYSIS ERROR]",e);if(!res.headersSent)res.status(503).json({success:false,message:"Voice analysis failed. Please try again.",details:e.message});}
   finally{if(geminiFile?.name&&process.env.GEMINI_API_KEY){try{const ai=new GoogleGenAI({apiKey:process.env.GEMINI_API_KEY});await ai.files.delete({name:geminiFile.name});}catch(e){console.error("Gemini cleanup:",e.message);}}}
 });
 app.post("/api/render",async(req,res)=>{
@@ -71,22 +72,36 @@ app.post("/api/render",async(req,res)=>{
     const {fileName,format,plan}=req.body;
     if(typeof fileName!=="string"||path.basename(fileName)!==fileName)return res.status(400).json({success:false,message:"Invalid audio file."});
     if(!plan||!Array.isArray(plan.scenes)||!plan.scenes.length)return res.status(400).json({success:false,message:"पहले Voice Analysis पूरा करें।"});
-    const audioPath=path.join(uploadDir,fileName);await fs.access(audioPath);
+    const audioPath=path.join(uploadDir,fileName);
+    await fs.access(audioPath);
     const id=crypto.randomUUID();
     jobs.set(id,{status:"queued",progress:0,error:null,file:null});
-    res.json({success:true,jobId:id,message:"Video rendering started."});
+    console.log("[RENDER START]",{jobId:id,fileName,sceneCount:plan.scenes.length,format});
+    res.status(202).json({success:true,jobId:id,message:"Video rendering started."});
     (async()=>{
-      const job=jobs.get(id);job.status="rendering";
+      const job=jobs.get(id);
+      job.status="rendering";
       try{
-        const result=await renderExplainer({audioPath,plan,format,outputDir,onProgress:p=>job.progress=p});
+        const result=await renderExplainer({audioPath,plan,format,outputDir,onProgress:p=>{
+          job.progress=p;
+          if(p===3||p===10||p===25||p===50||p===75||p===100)console.log("[RENDER PROGRESS]",id,p+"%");
+        }});
         job.status="completed";job.file=path.basename(result.outputPath);job.duration=result.duration;job.width=result.width;job.height=result.height;
-      }catch(e){console.error("Render error:",e);job.status="failed";job.error=e.message;}
+        console.log("[RENDER COMPLETE]",id,job.file);
+      }catch(e){
+        console.error("[RENDER FAILED]",id,e?.stack||e);
+        job.status="failed";job.error=e?.message||String(e);
+      }
     })();
-  }catch(e){res.status(400).json({success:false,message:e.message});}
+  }catch(e){
+    console.error("[RENDER REQUEST ERROR]",e?.stack||e);
+    if(!res.headersSent)res.status(400).json({success:false,message:e?.message||"Render request failed."});
+  }
 });
 app.get("/api/render/:id",(req,res)=>{
   const job=jobs.get(req.params.id);
-  if(!job)return res.status(404).json({success:false,message:"Render job not found. Server may have restarted."});
+  if(!job)return res.status(404).json({success:false,message:"Render job not found. Server may have restarted. Please upload the voice and analyze again."});
+  res.set("Cache-Control","no-store");
   res.json({success:true,...job,downloadUrl:job.status==="completed"?`/api/download/${req.params.id}`:null});
 });
 app.get("/api/download/:id",async(req,res)=>{
@@ -97,5 +112,9 @@ app.get("/api/download/:id",async(req,res)=>{
   catch{res.status(404).send("Video file is no longer available. Please render again.");}
 });
 app.get("/",(req,res)=>res.sendFile(path.join(__dirname,"public","index.html")));
-app.use((err,req,res,next)=>{console.error(err);res.status(400).json({success:false,message:err.message||"Request failed."});});
+app.use((err,req,res,next)=>{
+  console.error("[EXPRESS ERROR]",err?.stack||err);
+  if(res.headersSent)return next(err);
+  res.status(err.status||400).json({success:false,message:err.message||"Request failed."});
+});
 app.listen(PORT,"0.0.0.0",()=>console.log("My AI Animation Studio running on port "+PORT));
