@@ -12,32 +12,58 @@
 <button id="analyzeBtn" onclick="analyzeVoice()" disabled>2. Analyze Voice with AI</button>
 <button id="renderBtn" onclick="startRender()" disabled>3. Create Animated MP4 Video</button>
 <div id="status">अभी कोई Voice Upload नहीं हुई है।</div><div id="result"></div>
-<p class="muted">ध्यान दें: यह शुरुआती renderer है। इसमें animated 2D character, scene text, money/bank illustrations और graphs शामिल हैं। लंबे वीडियो Render free server पर समय ले सकते हैं।</p>
+<p class="muted">ध्यान दें: यह शुरुआती renderer है। लंबे वीडियो Render free server पर समय ले सकते हैं। Render के दौरान पेज Refresh न करें।</p>
 </main><script>
 let uploadedFileName="",currentPlan=null;
 const $=id=>document.getElementById(id);
+
+// Read response as text first. This prevents the confusing "Unexpected end of JSON" error
+// and shows HTTP status or server/proxy response when the server returns an empty/non-JSON body.
+async function readApiResponse(response){
+ const raw=await response.text();
+ if(!raw.trim()){
+   throw new Error(`Server ने खाली जवाब दिया (HTTP ${response.status}). Render service बंद या restart हुई हो सकती है। Render Dashboard के Logs में उसी समय की नई lines देखें।`);
+ }
+ let data;
+ try{data=JSON.parse(raw);}
+ catch{
+   const preview=raw.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,220);
+   throw new Error(`Server का जवाब JSON नहीं है (HTTP ${response.status}). ${preview||"खाली/अमान्य जवाब"}; Render Logs जाँचें।`);
+ }
+ if(!response.ok)throw new Error(data.message||data.error||`Request failed (HTTP ${response.status})`);
+ return data;
+}
 async function uploadVoice(){
  const file=$("voice").files[0];if(!file){$("status").textContent="पहले Voice फाइल चुनें।";return;}
  if(file.size>100*1024*1024){$("status").textContent="फाइल 100 MB से छोटी होनी चाहिए।";return;}
  const fd=new FormData();fd.append("voice",file);$("uploadBtn").disabled=true;$("status").textContent="Voice Upload हो रही है...";
- try{const r=await fetch("/api/upload",{method:"POST",body:fd});const d=await r.json();if(!r.ok)throw Error(d.message);uploadedFileName=d.fileName;$("status").textContent="✅ Voice Upload सफल!";$("analyzeBtn").disabled=false;}
+ try{const r=await fetch("/api/upload",{method:"POST",body:fd});const d=await readApiResponse(r);uploadedFileName=d.fileName;currentPlan=null;$("status").textContent="✅ Voice Upload सफल!";$("analyzeBtn").disabled=false;$("renderBtn").disabled=true;}
  catch(e){$("status").textContent="❌ "+e.message;}finally{$("uploadBtn").disabled=false;}
 }
 async function analyzeVoice(){
  if(!uploadedFileName)return;$("analyzeBtn").disabled=true;$("status").textContent="🤖 Gemini आपकी Voice सुनकर Scene Plan बना रहा है...";
- try{const r=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:uploadedFileName,format:$("format").value})});const d=await r.json();if(!r.ok)throw Error(d.message);currentPlan=d.plan;$("status").textContent="✅ Voice Analysis सफल! अब MP4 बनाएँ।";$("result").innerHTML="<h3>🎨 AI Animation Scene Plan</h3><pre></pre>";$("result").querySelector("pre").textContent=JSON.stringify(currentPlan,null,2);$("renderBtn").disabled=false;}
+ try{const r=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:uploadedFileName,format:$("format").value})});const d=await readApiResponse(r);currentPlan=d.plan;$("status").textContent="✅ Voice Analysis सफल! अब MP4 बनाएँ।";$("result").innerHTML="<h3>🎨 AI Animation Scene Plan</h3><pre></pre>";$("result").querySelector("pre").textContent=JSON.stringify(currentPlan,null,2);$("renderBtn").disabled=false;}
  catch(e){$("status").textContent="❌ "+e.message;}finally{$("analyzeBtn").disabled=false;}
 }
 async function startRender(){
  if(!uploadedFileName||!currentPlan)return;$("renderBtn").disabled=true;$("status").textContent="🎬 Video render शुरू हो रहा है...";
- try{const r=await fetch("/api/render",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:uploadedFileName,format:$("format").value,plan:currentPlan})});const d=await r.json();if(!r.ok)throw Error(d.message);pollJob(d.jobId);}
+ try{const r=await fetch("/api/render",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:uploadedFileName,format:$("format").value,plan:currentPlan})});const d=await readApiResponse(r);pollJob(d.jobId);}
  catch(e){$("status").textContent="❌ "+e.message;$("renderBtn").disabled=false;}
 }
 async function pollJob(id){
- try{const r=await fetch("/api/render/"+id);const d=await r.json();if(!r.ok)throw Error(d.message);
- if(d.status==="completed"){$("status").textContent="✅ आपका MP4 वीडियो तैयार है!";const a=document.createElement("a");a.className="download";a.href=d.downloadUrl;a.textContent="⬇️ Download MP4 Video";a.download="my-ai-animation.mp4";$("result").appendChild(a);$("renderBtn").disabled=false;return;}
- if(d.status==="failed")throw Error(d.error||"Video rendering failed.");
- $("status").textContent="🎞️ Video बन रहा है... "+(d.progress||0)+"%";setTimeout(()=>pollJob(id),2500);
- }catch(e){$("status").textContent="❌ "+e.message;$("renderBtn").disabled=false;}
+ try{
+   const r=await fetch("/api/render/"+id,{cache:"no-store"});
+   const d=await readApiResponse(r);
+   if(d.status==="completed"){
+     $("status").textContent="✅ आपका MP4 वीडियो तैयार है!";
+     const a=document.createElement("a");a.className="download";a.href=d.downloadUrl;a.textContent="⬇️ Download MP4 Video";a.download="my-ai-animation.mp4";$("result").appendChild(a);$("renderBtn").disabled=false;return;
+   }
+   if(d.status==="failed")throw new Error("Video render failed: "+(d.error||"कारण उपलब्ध नहीं है।"));
+   $("status").textContent="🎞️ Video बन रहा है... "+(d.progress||0)+"%";
+   setTimeout(()=>pollJob(id),3000);
+ }catch(e){
+   $("status").textContent="❌ "+e.message;
+   $("renderBtn").disabled=false;
+ }
 }
 </script></body></html>
